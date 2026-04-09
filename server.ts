@@ -16,7 +16,8 @@ admin.initializeApp({
   projectId: firebaseConfig.projectId,
 });
 
-const db = admin.firestore();
+// Use the specific firestoreDatabaseId from the config
+const db = admin.firestore(firebaseConfig.firestoreDatabaseId);
 
 async function startServer() {
   const app = express();

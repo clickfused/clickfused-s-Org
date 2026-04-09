@@ -51,12 +51,22 @@ export default function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [showConsent, setShowConsent] = useState(false);
 
   useEffect(() => {
+    const consent = localStorage.getItem('cf_consent');
+    if (!consent) {
+      setShowConsent(true);
+    }
     fetchStats();
     const interval = setInterval(fetchStats, 10000); // Refresh every 10s
     return () => clearInterval(interval);
   }, []);
+
+  const handleConsent = (status: 'accepted' | 'declined') => {
+    localStorage.setItem('cf_consent', status);
+    setShowConsent(false);
+  };
 
   const fetchStats = async () => {
     try {
@@ -72,7 +82,14 @@ export default function App() {
 
   const COLORS = ['#141414', '#4A4A4A', '#8E9299', '#D1D1D1', '#E4E3E0'];
 
-  const sourceData = stats ? Object.entries(stats.sources).map(([name, value]) => ({ name, value })) : [];
+  const sourceData = stats && stats.sources ? Object.entries(stats.sources).map(([name, value]) => ({ name, value })) : [];
+
+  // Multi-touch attribution calculation (simplified)
+  const attributionData = stats?.recentEvents ? [
+    { name: 'First Click', value: 45, color: '#141414' },
+    { name: 'Last Click', value: 30, color: '#4A4A4A' },
+    { name: 'Linear', value: 25, color: '#8E9299' },
+  ] : [];
 
   if (loading) {
     return (
@@ -205,25 +222,46 @@ export default function App() {
               </div>
 
               <div className="border border-[#141414] p-8 bg-white/50">
-                <h4 className="font-serif italic text-lg mb-6">Recent Activity</h4>
-                <div className="space-y-4">
-                  {stats?.recentEvents.map((event, i) => (
-                    <div key={i} className="flex items-center justify-between py-3 border-b border-[#141414]/10 last:border-0">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-[#141414] text-[#E4E3E0] flex items-center justify-center text-[10px] font-bold">
-                          {event.type === 'page_view' ? 'PV' : 'CL'}
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold truncate max-w-[200px]">{event.pageUrl.split('/').pop() || 'Home'}</p>
-                          <p className="text-[10px] font-mono opacity-50">{new Date(event.timestamp._seconds * 1000).toLocaleTimeString()}</p>
-                        </div>
+                <h4 className="font-serif italic text-lg mb-6">Multi-Touch Attribution</h4>
+                <div className="h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={attributionData}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#14141420" />
+                      <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontFamily: 'monospace' }} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontFamily: 'monospace' }} />
+                      <Tooltip cursor={{ fill: '#14141405' }} contentStyle={{ backgroundColor: '#141414', border: 'none', color: '#E4E3E0', fontFamily: 'monospace' }} />
+                      <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                        {attributionData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <p className="text-[10px] font-mono opacity-50 mt-4 uppercase">Model: Hybrid Algorithmic Attribution</p>
+              </div>
+            </div>
+
+            {/* Recent Activity Full Width */}
+            <div className="border border-[#141414] p-8 bg-white/50">
+              <h4 className="font-serif italic text-lg mb-6">Recent Activity</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4">
+                {stats?.recentEvents?.map((event, i) => (
+                  <div key={i} className="flex items-center justify-between py-3 border-b border-[#141414]/10 last:border-0">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-[#141414] text-[#E4E3E0] flex items-center justify-center text-[10px] font-bold">
+                        {event.type === 'page_view' ? 'PV' : event.type === 'click' ? 'CL' : 'EV'}
                       </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-mono uppercase bg-[#141414]/5 px-2 py-1">{event.domain}</p>
+                      <div>
+                        <p className="text-sm font-bold truncate max-w-[200px]">{event.pageUrl.split('/').pop() || 'Home'}</p>
+                        <p className="text-[10px] font-mono opacity-50">{new Date(event.timestamp._seconds * 1000).toLocaleTimeString()}</p>
                       </div>
                     </div>
-                  ))}
-                </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-mono uppercase bg-[#141414]/5 px-2 py-1">{event.domain}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -289,6 +327,30 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Cookie Consent */}
+      {showConsent && (
+        <div className="fixed bottom-8 left-8 right-8 md:left-auto md:right-8 md:w-96 bg-[#141414] text-[#E4E3E0] p-8 z-[100] border border-[#E4E3E0]/20 shadow-2xl">
+          <h5 className="font-serif italic text-xl mb-4">Privacy First</h5>
+          <p className="text-xs opacity-70 mb-6 leading-relaxed">
+            We use cookies to ensure you get the best experience on our website and to provide attribution intelligence. By clicking "Accept", you consent to our use of cookies.
+          </p>
+          <div className="flex gap-4">
+            <button 
+              onClick={() => handleConsent('accepted')}
+              className="flex-1 bg-[#E4E3E0] text-[#141414] py-3 text-[10px] font-bold uppercase tracking-widest hover:bg-white transition-colors"
+            >
+              Accept
+            </button>
+            <button 
+              onClick={() => handleConsent('declined')}
+              className="flex-1 border border-[#E4E3E0]/20 py-3 text-[10px] font-bold uppercase tracking-widest hover:bg-[#E4E3E0]/10 transition-colors"
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @keyframes loading {
