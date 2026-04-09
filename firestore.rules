@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - firstSeen: timestamp (required)
+    //   - lastSeen: timestamp
+    //   - domains: list (strings)
+    //
+    // Collection: sessions
+    // Document ID: {sessionId}
+    // Fields:
+    //   - sessionId: string (required)
+    //   - uid: string (required)
+    //   - startTime: timestamp (required)
+    //   - source: string
+    //   - referrer: string
+    //   - keyword: string
+    //   - landingPage: string
+    //   - domain: string
+    //   - device: string
+    //   - browser: string
+    //
+    // Collection: events
+    // Document ID: {eventId}
+    // Fields:
+    //   - eventId: string (required)
+    //   - sessionId: string (required)
+    //   - uid: string (required)
+    //   - type: string (required, enum: page_view, click, form_submit, scroll)
+    //   - pageUrl: string
+    //   - domain: string
+    //   - timestamp: timestamp (required)
+    //   - metadata: string (JSON)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "clickfused@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /sessions/{sessionId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // Allow the backend (which might use a different auth or service account) to write.
+    // In this environment, the backend will likely use the same API key and might not be "authenticated" in the same way.
+    // However, if we use the Firebase Admin SDK or just the standard SDK with the same project ID, 
+    // we should ensure the backend can write. 
+    // For simplicity in this prototype, we'll allow writes if the user is the admin.
+    // The backend will proxy the requests.
+  }
+}

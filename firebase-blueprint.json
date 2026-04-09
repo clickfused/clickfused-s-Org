@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a tracked user across domains.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID of the user (from localStorage or URL)." },
+        "firstSeen": { "type": "string", "format": "date-time", "description": "When the user was first tracked." },
+        "lastSeen": { "type": "string", "format": "date-time", "description": "When the user was last seen." },
+        "domains": { "type": "array", "items": { "type": "string" }, "description": "List of domains this user has visited." }
+      },
+      "required": ["uid", "firstSeen"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Represents a single browsing session.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string" },
+        "uid": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "description": "Detected source (SEO, Ads, AI, etc.)" },
+        "referrer": { "type": "string" },
+        "keyword": { "type": "string" },
+        "landingPage": { "type": "string" },
+        "domain": { "type": "string" },
+        "device": { "type": "string" },
+        "browser": { "type": "string" }
+      },
+      "required": ["sessionId", "uid", "startTime", "domain"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Represents a specific action taken by a user.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "uid": { "type": "string" },
+        "type": { "type": "string", "enum": ["page_view", "click", "form_submit", "scroll"] },
+        "pageUrl": { "type": "string" },
+        "domain": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "metadata": { "type": "string", "description": "JSON string of additional event data (anchor text, button ID, etc.)" }
+      },
+      "required": ["eventId", "sessionId", "uid", "type", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Tracked users."
+    },
+    "/sessions/{sessionId}": {
+      "schema": "Session",
+      "description": "User sessions."
+    },
+    "/events/{eventId}": {
+      "schema": "Event",
+      "description": "User events."
+    }
+  }
+}
