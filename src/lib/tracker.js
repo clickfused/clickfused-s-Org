@@ -25,36 +25,51 @@
     return sid;
   }
 
-  function detectSource() {
+  function detectSourceAndIntent() {
     const referrer = document.referrer;
     const urlParams = new URLSearchParams(window.location.search);
-    
-    if (urlParams.has('gclid') || urlParams.has('fbclid') || (urlParams.has('utm_medium') && urlParams.get('utm_medium').includes('cpc'))) {
-      return 'Paid Ads';
-    }
-
-    if (referrer.includes('chat.openai.com') || referrer.includes('chatgpt.com')) return 'ChatGPT';
-    if (referrer.includes('gemini.google.com')) return 'Google Gemini';
-    if (referrer.includes('perplexity.ai')) return 'Perplexity';
-    if (referrer.includes('claude.ai')) return 'Claude';
-
-    // Infer from URL patterns (e.g. shared chat links)
-    const path = window.location.pathname;
+    const path = window.location.pathname.toLowerCase();
     const search = window.location.search.toLowerCase();
-    if (search.includes('utm_source=chatgpt') || search.includes('ref=chatgpt')) return 'ChatGPT';
-    if (search.includes('utm_source=gemini')) return 'Google Gemini';
+    
+    let source = 'Direct';
+    let intent = 'Browsing';
 
-    if (referrer.includes('facebook.com') || referrer.includes('t.co') || referrer.includes('instagram.com') || referrer.includes('linkedin.com')) {
-      return 'Social';
+    if (urlParams.has('gclid') || urlParams.has('fbclid') || (urlParams.has('utm_medium') && urlParams.get('utm_medium').includes('cpc'))) {
+      source = 'Paid Ads';
+      intent = 'Commercial';
+    } else if (referrer.includes('chat.openai.com') || referrer.includes('chatgpt.com') || search.includes('utm_source=chatgpt') || search.includes('ref=chatgpt')) {
+      source = 'ChatGPT';
+      intent = 'Information Seeking';
+    } else if (referrer.includes('gemini.google.com') || search.includes('utm_source=gemini')) {
+      source = 'Google Gemini';
+      intent = 'Information Seeking';
+    } else if (referrer.includes('perplexity.ai')) {
+      source = 'Perplexity';
+      intent = 'Research';
+    } else if (referrer.includes('claude.ai')) {
+      source = 'Claude';
+      intent = 'Information Seeking';
+    } else if (referrer.includes('facebook.com') || referrer.includes('t.co') || referrer.includes('instagram.com') || referrer.includes('linkedin.com')) {
+      source = 'Social';
+      intent = 'Discovery';
+    } else if (referrer.includes('google.com') || referrer.includes('bing.com') || referrer.includes('duckduckgo.com')) {
+      source = 'SEO';
+      intent = 'Search';
+    } else if (referrer) {
+      source = 'Referral';
+      intent = 'Navigation';
     }
 
-    if (referrer.includes('google.com') || referrer.includes('bing.com') || referrer.includes('duckduckgo.com')) {
-      return 'SEO';
+    // Refine intent based on landing page patterns
+    if (path.includes('pricing') || path.includes('checkout') || path.includes('buy')) {
+      intent = 'Transactional';
+    } else if (path.includes('blog') || path.includes('article') || path.includes('guide')) {
+      intent = 'Educational';
+    } else if (path.includes('contact') || path.includes('support')) {
+      intent = 'Support';
     }
 
-    if (!referrer) return 'Direct';
-
-    return 'Referral';
+    return { source, intent };
   }
 
   function extractKeyword() {
@@ -72,6 +87,8 @@
     // Check for cookie consent if implemented
     if (localStorage.getItem('cf_consent') === 'declined') return;
 
+    const { source, intent } = detectSourceAndIntent();
+
     const data = {
       type,
       uid: getUid(),
@@ -79,7 +96,8 @@
       domain: window.location.hostname,
       pageUrl: window.location.href,
       referrer: document.referrer,
-      source: detectSource(),
+      source,
+      inferredIntent: intent,
       keyword: extractKeyword(),
       timestamp: new Date().toISOString(),
       device: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
@@ -131,12 +149,15 @@
   }, true);
 
   // Track Scroll Depth
-  let maxScroll = 0;
+  const milestones = [25, 50, 75, 100];
+  const reached = new Set();
   window.addEventListener('scroll', function() {
     const scrollPercent = Math.round((window.scrollY + window.innerHeight) / document.documentElement.scrollHeight * 100);
-    if (scrollPercent > maxScroll && scrollPercent % 25 === 0) {
-      maxScroll = scrollPercent;
-      track('scroll', { depth: scrollPercent });
-    }
+    milestones.forEach(m => {
+      if (scrollPercent >= m && !reached.has(m)) {
+        reached.add(m);
+        track('scroll', { depth: m });
+      }
+    });
   }, { passive: true });
 })();

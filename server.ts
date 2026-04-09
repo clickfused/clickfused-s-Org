@@ -75,6 +75,7 @@ async function startServer() {
           startTime: ts,
           domain,
           source: metadata.source || "Direct",
+          inferredIntent: metadata.inferredIntent || "Browsing",
           referrer: metadata.referrer || "",
           keyword: metadata.keyword || "",
           landingPage: metadata.pageUrl || "",
